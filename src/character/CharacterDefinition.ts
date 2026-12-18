@@ -19,9 +19,9 @@ export interface CharacterDefinition {
 
 export const DEFAULT_CHARACTER_DEFINITION: CharacterDefinition = {
   id: "player_default",
-  walkSpeed: 3.2,
-  runSpeed: 6.5,
-  jumpHeight: 1.2,
+  walkSpeed: 4.0,
+  runSpeed: 7.5,
+  jumpHeight: 1.35,
   capsuleRadius: 0.35,
   capsuleHeight: 1.8,
   ladderClimbSpeed: 2.0,

@@ -1,56 +1,42 @@
+import type { GameState } from "@core/GameState";
 import type { EventBus } from "@core/EventBus";
 import type { GameEventMap } from "@types/GameTypes";
-import type { GameState } from "@core/GameState";
 
 /**
  * PauseMenu
- * ----------
- * Minimal working pause overlay (resume/settings-placeholder/quit-to-menu).
- * Toggled by the "pause" input action; Game.ts wires that check (see
- * Game.ts's input handling) rather than this class polling input directly,
- * keeping this a pure view driven by GameState.paused.
+ * ---------
+ * Simple overlay shown when the game is paused.
  */
 export class PauseMenu {
-  private root: HTMLDivElement;
+  private overlay: HTMLDivElement;
 
-  constructor(container: HTMLElement, private readonly gameState: GameState, private readonly eventBus: EventBus<GameEventMap>) {
-    this.root = document.createElement("div");
-    this.root.style.cssText =
-      "position:absolute;inset:0;background:rgba(10,13,18,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;pointer-events:auto;color:#e8e6df;font-family:system-ui,sans-serif;z-index:500;";
+  constructor(
+    container: HTMLElement,
+    private readonly gameState: GameState,
+    private readonly eventBus: EventBus<GameEventMap>
+  ) {
+    this.overlay = document.createElement("div");
+    this.overlay.style.cssText = `
+      position:absolute; inset:0; display:none;
+      align-items:center; justify-content:center;
+      background:rgba(8,7,6,0.72); z-index:100;
+      flex-direction:column; gap:12px;
+    `;
+    this.overlay.innerHTML = `
+      <div style="font-size:1.6rem; letter-spacing:0.12em; color:#e8e4d9;">PAUSED</div>
+      <div style="font-size:0.85rem; color:#a8a090;">Press Esc to resume</div>
+    `;
+    container.appendChild(this.overlay);
 
-    const title = document.createElement("div");
-    title.textContent = "PAUSED";
-    title.style.cssText = "font-size:28px;letter-spacing:0.1em;font-weight:600;margin-bottom:12px;";
-    this.root.appendChild(title);
-
-    const resumeBtn = this.makeButton("Resume", () => this.hide());
-    this.root.appendChild(resumeBtn);
-
-    container.appendChild(this.root);
-
-    eventBus.on("game:pause", () => this.show());
-    eventBus.on("game:resume", () => this.hide());
-  }
-
-  private makeButton(label: string, onClick: () => void): HTMLButtonElement {
-    const btn = document.createElement("button");
-    btn.textContent = label;
-    btn.style.cssText =
-      "padding:10px 28px;background:#1c2028;border:1px solid #3a3f4b;color:#e8e6df;border-radius:6px;font-size:15px;cursor:pointer;";
-    btn.addEventListener("click", onClick);
-    return btn;
-  }
-
-  show(): void {
-    this.root.style.display = "flex";
-  }
-
-  hide(): void {
-    this.root.style.display = "none";
-    this.gameState.setPaused(false);
+    this.eventBus.on("game:pause", () => {
+      this.overlay.style.display = "flex";
+    });
+    this.eventBus.on("game:resume", () => {
+      this.overlay.style.display = "none";
+    });
   }
 
   dispose(): void {
-    this.root.remove();
+    this.overlay.remove();
   }
 }

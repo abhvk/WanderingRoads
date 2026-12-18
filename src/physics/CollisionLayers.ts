@@ -1,34 +1,40 @@
 /**
  * CollisionLayers
- * -----------------
- * Bitmask groups for Rapier's collision-group filtering (membership << 16 |
- * filter). Keeping these centralized avoids magic numbers scattered across
- * Vehicle/Character/World collider setup.
+ * ----------------
+ * Rapier collision groups as bitmasks.
+ * membership + filter form a 32-bit integer used by setCollisionGroups.
+ *
+ * Layout (high 16 = membership, low 16 = filter):
+ *   (membership << 16) | filter
  */
-export const CollisionLayer = {
-  Terrain: 1 << 0,
-  Road: 1 << 1,
-  Building: 1 << 2,
-  Vehicle: 1 << 3,
-  Character: 1 << 4,
-  Prop: 1 << 5,
-  Trigger: 1 << 6,
-  Resource: 1 << 7
-} as const;
 
-export type CollisionLayerName = keyof typeof CollisionLayer;
+const GROUP_DEFAULT = 0x0001;
+const GROUP_CHARACTER = 0x0002;
+const GROUP_VEHICLE = 0x0004;
+const GROUP_STATIC = 0x0008;
+const GROUP_TRIGGER = 0x0010;
+const GROUP_SENSOR = 0x0020;
 
-/** Packs a (membership, filter) pair into Rapier's u32 interaction-group format. */
-export function makeInteractionGroups(membership: number, filter: number): number {
-  return ((membership & 0xffff) << 16) | (filter & 0xffff);
+function pack(membership: number, filter: number): number {
+  return (membership << 16) | filter;
 }
 
 export const DEFAULT_GROUPS = {
-  terrain: makeInteractionGroups(CollisionLayer.Terrain, 0xffff),
-  vehicle: makeInteractionGroups(CollisionLayer.Vehicle, CollisionLayer.Terrain | CollisionLayer.Road | CollisionLayer.Building | CollisionLayer.Prop | CollisionLayer.Vehicle),
-  character: makeInteractionGroups(
-    CollisionLayer.Character,
-    CollisionLayer.Terrain | CollisionLayer.Road | CollisionLayer.Building | CollisionLayer.Prop | CollisionLayer.Trigger | CollisionLayer.Resource
-  ),
-  trigger: makeInteractionGroups(CollisionLayer.Trigger, CollisionLayer.Character)
-};
+  /** Character collides with static world + vehicles, not other characters */
+  character: pack(GROUP_CHARACTER, GROUP_STATIC | GROUP_VEHICLE | GROUP_DEFAULT),
+
+  /** Vehicles collide with static, characters, other vehicles */
+  vehicle: pack(GROUP_VEHICLE, GROUP_STATIC | GROUP_CHARACTER | GROUP_VEHICLE | GROUP_DEFAULT),
+
+  /** Static world geometry */
+  static: pack(GROUP_STATIC, GROUP_CHARACTER | GROUP_VEHICLE | GROUP_DEFAULT | GROUP_SENSOR),
+
+  /** Default dynamic objects */
+  default: pack(GROUP_DEFAULT, GROUP_CHARACTER | GROUP_VEHICLE | GROUP_STATIC | GROUP_DEFAULT),
+
+  /** Triggers / sensors that only detect characters & vehicles */
+  trigger: pack(GROUP_TRIGGER, GROUP_CHARACTER | GROUP_VEHICLE),
+
+  /** Sensors that still participate in some collision queries */
+  sensor: pack(GROUP_SENSOR, GROUP_STATIC | GROUP_CHARACTER | GROUP_VEHICLE)
+} as const;

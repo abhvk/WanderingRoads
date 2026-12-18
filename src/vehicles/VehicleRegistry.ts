@@ -3,36 +3,31 @@ import { VEHICLE_DEFINITIONS } from "@/data/VehicleData";
 
 /**
  * VehicleRegistry
- * -----------------
- * Central lookup for VehicleDefinitions by id. New vehicle types are added
- * by registering a definition here (or, once DataLoader reads
- * public/data/vehicles/*.json, by dropping in a new JSON file) — no changes
- * needed to Vehicle/VehiclePhysics/VehicleController.
+ * ---------------
+ * Lookup table for vehicle definitions. Game systems request by id.
  */
 export class VehicleRegistry {
   private definitions = new Map<string, VehicleDefinition>();
 
-  constructor(seedDefinitions: Record<string, VehicleDefinition> = VEHICLE_DEFINITIONS) {
-    for (const def of Object.values(seedDefinitions)) {
-      this.register(def);
+  constructor() {
+    for (const [id, def] of Object.entries(VEHICLE_DEFINITIONS)) {
+      this.definitions.set(id, def);
     }
-  }
-
-  register(definition: VehicleDefinition): void {
-    this.definitions.set(definition.id, definition);
   }
 
   get(id: string): VehicleDefinition {
     const def = this.definitions.get(id);
-    if (!def) throw new Error(`[VehicleRegistry] Unknown vehicle definition id "${id}"`);
+    if (!def) {
+      throw new Error(`Vehicle definition not found: ${id}`);
+    }
     return def;
   }
 
-  getAll(): VehicleDefinition[] {
-    return Array.from(this.definitions.values());
+  has(id: string): boolean {
+    return this.definitions.has(id);
   }
 
-  getByCategory(category: VehicleDefinition["category"]): VehicleDefinition[] {
-    return this.getAll().filter((d) => d.category === category);
+  list(): VehicleDefinition[] {
+    return Array.from(this.definitions.values());
   }
 }

@@ -2,61 +2,43 @@ import * as THREE from "three";
 
 /**
  * MaterialFactory
- * ----------------
- * Central place to create materials so the whole game shares one visual
- * language (flat-shaded, low-poly, gently toon-shaded) instead of every
- * system picking its own MeshStandardMaterial defaults. Swap the
- * implementation here to re-skin the entire game's look.
+ * ---------------
+ * Shared material helpers so placeholder meshes stay visually consistent.
+ * Real art pipeline can replace these later without touching game code.
  */
 export class MaterialFactory {
   private static cache = new Map<string, THREE.Material>();
 
-  /** Flat-shaded stylized material, cached by color+roughness key. */
-  static terrain(color: THREE.ColorRepresentation, roughness = 0.95): THREE.MeshStandardMaterial {
-    const key = `terrain:${color}:${roughness}`;
-    if (!this.cache.has(key)) {
-      this.cache.set(
-        key,
-        new THREE.MeshStandardMaterial({
-          color,
-          roughness,
-          metalness: 0,
-          flatShading: true
-        })
-      );
+  static prop(color: number, roughness = 0.8, metalness = 0.05): THREE.MeshStandardMaterial {
+    const key = `prop_${color}_${roughness}_${metalness}`;
+    let mat = this.cache.get(key) as THREE.MeshStandardMaterial | undefined;
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({
+        color,
+        roughness,
+        metalness
+      });
+      this.cache.set(key, mat);
     }
-    return this.cache.get(key) as THREE.MeshStandardMaterial;
+    return mat;
   }
 
-  static prop(color: THREE.ColorRepresentation, roughness = 0.8): THREE.MeshStandardMaterial {
-    const key = `prop:${color}:${roughness}`;
-    if (!this.cache.has(key)) {
-      this.cache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05, flatShading: true }));
-    }
-    return this.cache.get(key) as THREE.MeshStandardMaterial;
+  static ground(color = 0x6b7a4e): THREE.MeshStandardMaterial {
+    return this.prop(color, 0.95, 0.0);
   }
 
-  static vehiclePaint(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
-    const key = `paint:${color}`;
-    if (!this.cache.has(key)) {
-      this.cache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.6 }));
-    }
-    return this.cache.get(key) as THREE.MeshStandardMaterial;
+  static vehicleBody(color: number): THREE.MeshStandardMaterial {
+    return this.prop(color, 0.45, 0.35);
   }
 
-  static glass(): THREE.MeshStandardMaterial {
-    const key = "glass";
-    if (!this.cache.has(key)) {
-      this.cache.set(
-        key,
-        new THREE.MeshStandardMaterial({ color: 0x9fd1e0, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.65 })
-      );
-    }
-    return this.cache.get(key) as THREE.MeshStandardMaterial;
+  static vehicleGlass(): THREE.MeshStandardMaterial {
+    return this.prop(0x88aacc, 0.1, 0.8);
   }
 
   static disposeAll(): void {
-    for (const mat of this.cache.values()) mat.dispose();
+    for (const mat of this.cache.values()) {
+      mat.dispose();
+    }
     this.cache.clear();
   }
 }

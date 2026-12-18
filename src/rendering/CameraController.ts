@@ -2,47 +2,49 @@ import * as THREE from "three";
 
 /**
  * CameraController
- * ------------------
- * Generic smoothed follow-camera: given a target position/orientation and an
- * offset, it lerps the camera toward the ideal position each frame.
- * VehicleCamera and ThirdPersonCamera both build on this rather than
- * duplicating smoothing math.
+ * ----------------
+ * Shared soft-follow camera helper used by ThirdPersonCamera and others.
  */
 export class CameraController {
-  offset = new THREE.Vector3(0, 4, -8);
-  lookOffset = new THREE.Vector3(0, 1.2, 0);
-  positionSmoothing = 6; // higher = snappier
-  lookSmoothing = 8;
+  readonly offset = new THREE.Vector3(0, 2.5, -5);
+  readonly lookOffset = new THREE.Vector3(0, 1.4, 0);
 
-  private idealPosition = new THREE.Vector3();
-  private idealLookAt = new THREE.Vector3();
-  private currentLookAt = new THREE.Vector3();
+  private readonly currentPos = new THREE.Vector3();
+  private readonly currentLook = new THREE.Vector3();
+  private initialized = false;
 
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
-  /**
-   * @param targetPosition world-space position of the followed object
-   * @param targetQuaternion world-space rotation of the followed object
-   * @param deltaSeconds frame delta
-   * @param yawOnly if true, ignore pitch/roll of target when computing offset (keeps camera stable)
-   */
-  update(targetPosition: THREE.Vector3, targetQuaternion: THREE.Quaternion, deltaSeconds: number, yawOnly = true): void {
-    const rotation = new THREE.Quaternion();
-    if (yawOnly) {
-      const euler = new THREE.Euler().setFromQuaternion(targetQuaternion, "YXZ");
-      rotation.setFromEuler(new THREE.Euler(0, euler.y, 0));
+  update(
+    targetPosition: THREE.Vector3,
+    targetRotation: THREE.Quaternion,
+    deltaSeconds: number,
+    /** When true, offset is already in world space (used by orbiting third-person). */
+    offsetIsWorldSpace = false
+  ): void {
+    let desiredPos: THREE.Vector3;
+    if (offsetIsWorldSpace) {
+      desiredPos = targetPosition.clone().add(this.offset);
     } else {
-      rotation.copy(targetQuaternion);
+      desiredPos = this.offset.clone().applyQuaternion(targetRotation).add(targetPosition);
+    }
+    const desiredLook = this.lookOffset.clone().add(targetPosition);
+
+    if (!this.initialized) {
+      this.currentPos.copy(desiredPos);
+      this.currentLook.copy(desiredLook);
+      this.initialized = true;
+    } else {
+      const t = 1 - Math.exp(-10 * deltaSeconds);
+      this.currentPos.lerp(desiredPos, t);
+      this.currentLook.lerp(desiredLook, t);
     }
 
-    this.idealPosition.copy(this.offset).applyQuaternion(rotation).add(targetPosition);
-    this.idealLookAt.copy(this.lookOffset).applyQuaternion(rotation).add(targetPosition);
+    this.camera.position.copy(this.currentPos);
+    this.camera.lookAt(this.currentLook);
+  }
 
-    const posT = 1 - Math.exp(-this.positionSmoothing * deltaSeconds);
-    const lookT = 1 - Math.exp(-this.lookSmoothing * deltaSeconds);
-
-    this.camera.position.lerp(this.idealPosition, posT);
-    this.currentLookAt.lerp(this.idealLookAt, lookT);
-    this.camera.lookAt(this.currentLookAt);
+  reset(): void {
+    this.initialized = false;
   }
 }

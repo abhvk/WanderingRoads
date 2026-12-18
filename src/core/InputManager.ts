@@ -31,6 +31,15 @@ export class InputManager {
 
   /** Call once per frame before systems read `state`. */
   update(): void {
+    // Snapshot previous discrete values before resetting
+    const discreteKeys: (keyof InputActionState)[] = [
+      "interact", "jump", "handbrake", "enterExitVehicle",
+      "honk", "photoMode", "pause", "cameraToggle"
+    ];
+    for (const k of discreteKeys) {
+      this.prevDiscrete[k] = Boolean(this.state[k]);
+    }
+
     // reset per-frame state
     const s = this.state;
     s.moveX = 0;
@@ -59,7 +68,6 @@ export class InputManager {
   wasJustPressed(action: keyof InputActionState): boolean {
     const now = Boolean(this.state[action]);
     const was = Boolean(this.prevDiscrete[action]);
-    this.prevDiscrete[action] = now;
     return now && !was;
   }
 

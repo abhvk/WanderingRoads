@@ -3,96 +3,66 @@ import type { GameEventMap } from "@types/GameTypes";
 
 /**
  * HUD
- * ----
- * Always-visible overlay: fuel gauge, speedometer, clock, and toast
- * notifications. Purely reactive to EventBus — never reads Vehicle/
- * TimeSystem internals directly (see "vehicle:fuelChanged",
- * "vehicle:speedChanged", "time:hourChanged", "ui:notify" listeners below),
- * matching the master spec's explicit UI/gameplay decoupling example.
+ * ---
+ * On-screen status: controls, speed, fuel, mode.
  */
 export class HUD {
   private root: HTMLDivElement;
-  private speedEl: HTMLDivElement;
-  private fuelFillEl: HTMLDivElement;
-  private fuelLabelEl: HTMLDivElement;
-  private clockEl: HTMLDivElement;
-  private toastEl: HTMLDivElement;
-  private toastTimeout: number | null = null;
+  private statusEl: HTMLDivElement;
 
-  constructor(container: HTMLElement, eventBus: EventBus<GameEventMap>) {
+  constructor(container: HTMLElement, _eventBus: EventBus<GameEventMap>) {
     this.root = document.createElement("div");
-    this.root.style.cssText = "position:absolute;inset:0;pointer-events:none;color:#e8e6df;";
+    this.root.style.cssText = `
+      position:absolute; inset:0; pointer-events:none; z-index:30;
+      font-family: system-ui, -apple-system, sans-serif;
+    `;
+
+    const controlsEl = document.createElement("div");
+    controlsEl.style.cssText = `
+      position:absolute; bottom:14px; left:14px;
+      font-size:0.72rem; color:rgba(232,228,217,0.5);
+      line-height:1.5; text-shadow:0 1px 2px rgba(0,0,0,0.7);
+    `;
+    controlsEl.innerHTML = `
+      <div>WASD — Move · Mouse — Look</div>
+      <div>Space — Jump · Shift — Run / Handbrake</div>
+      <div>F — Enter/Exit vehicle · E — Interact</div>
+      <div>Esc — Pause</div>
+    `;
+    this.root.appendChild(controlsEl);
+
+    this.statusEl = document.createElement("div");
+    this.statusEl.style.cssText = `
+      position:absolute; bottom:14px; right:14px;
+      font-size:0.85rem; color:rgba(232,228,217,0.85);
+      text-align:right; line-height:1.55;
+      text-shadow:0 1px 3px rgba(0,0,0,0.75);
+      min-width:120px;
+    `;
+    this.statusEl.innerHTML = `<div>On foot</div>`;
+    this.root.appendChild(this.statusEl);
+
     container.appendChild(this.root);
-
-    // speedometer
-    this.speedEl = document.createElement("div");
-    this.speedEl.style.cssText =
-      "position:absolute;bottom:24px;right:24px;font-size:38px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,0.6);display:none;";
-    this.speedEl.textContent = "0 kph";
-    this.root.appendChild(this.speedEl);
-
-    // fuel gauge
-    const fuelWrap = document.createElement("div");
-    fuelWrap.style.cssText = "position:absolute;bottom:24px;left:24px;width:160px;display:none;";
-    this.fuelLabelEl = document.createElement("div");
-    this.fuelLabelEl.style.cssText = "font-size:12px;opacity:0.8;margin-bottom:4px;letter-spacing:0.05em;";
-    this.fuelLabelEl.textContent = "FUEL";
-    fuelWrap.appendChild(this.fuelLabelEl);
-    const fuelBar = document.createElement("div");
-    fuelBar.style.cssText = "width:100%;height:8px;background:rgba(255,255,255,0.15);border-radius:4px;overflow:hidden;";
-    this.fuelFillEl = document.createElement("div");
-    this.fuelFillEl.style.cssText = "height:100%;width:100%;background:#e0a458;transition:width 0.3s ease, background 0.3s ease;";
-    fuelBar.appendChild(this.fuelFillEl);
-    fuelWrap.appendChild(fuelBar);
-    this.root.appendChild(fuelWrap);
-    this.fuelWrapEl = fuelWrap;
-
-    // clock
-    this.clockEl = document.createElement("div");
-    this.clockEl.style.cssText = "position:absolute;top:20px;right:24px;font-size:16px;letter-spacing:0.08em;text-shadow:0 2px 6px rgba(0,0,0,0.6);";
-    this.root.appendChild(this.clockEl);
-
-    // toast
-    this.toastEl = document.createElement("div");
-    this.toastEl.style.cssText =
-      "position:absolute;top:70px;left:50%;transform:translateX(-50%);padding:8px 18px;background:rgba(10,13,18,0.75);border-radius:6px;font-size:14px;opacity:0;transition:opacity 0.25s ease;";
-    this.root.appendChild(this.toastEl);
-
-    eventBus.on("vehicle:speedChanged", ({ speedKph }) => {
-      this.speedEl.style.display = "block";
-      this.speedEl.textContent = `${Math.round(speedKph)} kph`;
-    });
-
-    eventBus.on("vehicle:fuelChanged", ({ currentFuel, maxFuel }) => {
-      this.fuelWrapEl.style.display = "block";
-      const pct = maxFuel > 0 ? (currentFuel / maxFuel) * 100 : 100;
-      this.fuelFillEl.style.width = `${pct}%`;
-      this.fuelFillEl.style.background = pct < 20 ? "#d9534f" : "#e0a458";
-    });
-
-    eventBus.on("time:hourChanged", ({ hour }) => {
-      const h = Math.floor(hour) % 24;
-      const m = Math.floor((hour % 1) * 60);
-      this.clockEl.textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    });
-
-    eventBus.on("ui:notify", ({ message }) => this.showToast(message));
-
-    eventBus.on("vehicle:playerExited", () => {
-      this.speedEl.style.display = "none";
-      this.fuelWrapEl.style.display = "none";
-    });
   }
 
-  private fuelWrapEl: HTMLDivElement;
-
-  private showToast(message: string): void {
-    this.toastEl.textContent = message;
-    this.toastEl.style.opacity = "1";
-    if (this.toastTimeout) window.clearTimeout(this.toastTimeout);
-    this.toastTimeout = window.setTimeout(() => {
-      this.toastEl.style.opacity = "0";
-    }, 2500);
+  setStatus(opts: {
+    mode: string;
+    speedKmh?: number;
+    fuelPct?: number;
+    vehicleName?: string;
+  }): void {
+    if (opts.mode === "driving" && opts.vehicleName) {
+      const speed = opts.speedKmh ?? 0;
+      const fuel = opts.fuelPct ?? 0;
+      const fuelColor = fuel < 0.15 ? "#e07a5f" : fuel < 0.35 ? "#e0b040" : "#a8c090";
+      this.statusEl.innerHTML = `
+        <div style="font-size:0.95rem;color:#e8e4d9">${opts.vehicleName}</div>
+        <div>${speed.toFixed(0)} km/h</div>
+        <div style="color:${fuelColor}">Fuel ${Math.round(fuel * 100)}%</div>
+      `;
+    } else {
+      this.statusEl.innerHTML = `<div style="color:#c8c2b0">On foot</div>`;
+    }
   }
 
   dispose(): void {

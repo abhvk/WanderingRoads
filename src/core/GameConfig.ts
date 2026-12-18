@@ -60,8 +60,8 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   },
   rendering: {
     shadowMapSize: 2048,
-    fogNear: 60,
-    fogFar: 420,
+    fogNear: 70,
+    fogFar: 360,
     pixelRatioCap: 2
   },
   vehicles: {

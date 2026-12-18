@@ -73,22 +73,25 @@ export class GroundTraversal implements TraversalMode {
       return this.nearbyLadderEntry.onEnter();
     }
 
-    const speed = input.jump && false ? definition.runSpeed : definition.walkSpeed; // run toggle hook reserved
-    const moveVector = new THREE.Vector3(input.moveX, 0, input.moveY);
+    // Hold Shift (handbrake binding) to run while on foot
+    const speed = input.handbrake ? definition.runSpeed : definition.walkSpeed;
+    const moveVector = new THREE.Vector3(input.moveX, 0, -input.moveY);
     if (moveVector.lengthSq() > 0.0001) {
       moveVector.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraYaw);
     }
 
     const linvel = rigidBody.linvel();
+    let newY = linvel.y;
+
+    // Simple grounded check: if nearly zero vertical velocity and close to ground, allow jump
+    if (input.jump && Math.abs(linvel.y) < 0.35) {
+      newY = Math.sqrt(2 * 9.81 * definition.jumpHeight);
+    }
+
     rigidBody.setLinvel(
-      { x: moveVector.x * speed, y: linvel.y, z: moveVector.z * speed },
+      { x: moveVector.x * speed, y: newY, z: moveVector.z * speed },
       true
     );
-
-    if (input.jump) {
-      const jumpVel = Math.sqrt(2 * 9.81 * definition.jumpHeight);
-      rigidBody.setLinvel({ x: linvel.x, y: jumpVel, z: linvel.z }, true);
-    }
 
     return this;
   }

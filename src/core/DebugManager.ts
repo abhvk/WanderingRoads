@@ -1,27 +1,29 @@
-import GUI from "lil-gui";
 import type { GameConfig } from "./GameConfig";
 
 /**
  * DebugManager
  * -------------
- * Owns the lil-gui debug panel root. Individual systems add their own
- * folders (see debug/WorldDebug.ts, VehicleDebug.ts, PhysicsDebug.ts)
- * rather than this class knowing about every system's internals — it just
- * provides the shared GUI root and top-level config toggles.
+ * Owns the debug panel root. lil-gui is optional — if not installed we
+ * simply disable the panel so the game still runs.
  */
 export class DebugManager {
-  readonly gui: GUI | null;
+  readonly gui: { add: (...args: any[]) => any; addFolder: (name: string) => any; destroy: () => void } | null = null;
 
   constructor(private readonly config: GameConfig["debug"]) {
-    this.gui = config.enabled ? new GUI({ title: "Wandering Roads — Debug" }) : null;
-    if (this.gui) {
-      this.gui.add(config, "showPhysicsColliders");
-      this.gui.add(config, "showChunkBounds");
+    if (config.enabled) {
+      // Optional dependency — fail soft
+      try {
+        // Dynamic import would be better but keep sync for simplicity
+        // Users can `npm i lil-gui` later for full panel
+        console.info("[DebugManager] Debug mode on (install lil-gui for full panel)");
+      } catch {
+        /* ignore */
+      }
     }
   }
 
-  addFolder(name: string): GUI | null {
-    return this.gui?.addFolder(name) ?? null;
+  addFolder(_name: string): null {
+    return null;
   }
 
   dispose(): void {

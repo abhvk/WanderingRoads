@@ -167,8 +167,12 @@ export class Game {
     this.setLoadingStatus("Spawning character…", 65);
     this.spawnCharacter();
 
-    this.setLoadingStatus("Spawning vehicle…", 75);
-    this.spawnVehicle(this.config.vehicles.defaultVehicleId, new THREE.Vector3(8, 12, 0));
+    this.setLoadingStatus("Spawning vehicles…", 75);
+    // Several vehicles around the starting area / points of interest
+    this.spawnVehicle("car_wanderer", new THREE.Vector3(8, 3, 0));
+    this.spawnVehicle("motorcycle_ranger", new THREE.Vector3(-6, 3, 4));
+    this.spawnVehicle("truck_hauler", new THREE.Vector3(52, 3, 12));
+    this.spawnVehicle("car_wanderer", new THREE.Vector3(-30, 3, 18));
 
     this.setLoadingStatus("Preparing UI…", 88);
     this.uiManager = new UIManager(this.container, this.eventBus);
@@ -187,7 +191,7 @@ export class Game {
   }
 
   private spawnCharacter(): void {
-    this.character = new Character(this.physicsWorld, DEFAULT_CHARACTER_DEFINITION, new THREE.Vector3(0, 6, -6));
+    this.character = new Character(this.physicsWorld, DEFAULT_CHARACTER_DEFINITION, new THREE.Vector3(0, 3, -6));
     this.sceneManager.addTo("characters", this.character.mesh);
 
     this.traversalSystem = new TraversalSystem(this.eventBus);
@@ -299,6 +303,19 @@ export class Game {
 
       this.environment.update(this.timeSystem.sunHeightFactor, dt, playerPosition);
       this.lodManager.update(this.camera.instance);
+    }
+
+    // HUD status
+    if (this.gameState.mode === "driving" && this.vehicleController.vehicle) {
+      const v = this.vehicleController.vehicle;
+      this.hud.setStatus({
+        mode: "driving",
+        vehicleName: v.definition.displayName,
+        speedKmh: v.getHorizontalSpeed() * 3.6,
+        fuelPct: v.fuel.capacity > 0 ? v.fuel.current / v.fuel.capacity : 0
+      });
+    } else {
+      this.hud.setStatus({ mode: "on-foot" });
     }
 
     this.renderer.render(this.sceneManager.scene, this.camera.instance);

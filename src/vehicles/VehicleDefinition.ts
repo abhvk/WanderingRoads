@@ -1,16 +1,10 @@
 /**
  * VehicleDefinition
- * -------------------
- * Pure data describing a vehicle's physical characteristics. VehiclePhysics
- * reads these values rather than having per-vehicle-type physics code —
- * Car/Caravan/Motorcycle/Truck differ by DATA (mass, wheel count/position,
- * suspension stiffness...), not by separate physics implementations, per
- * the master spec requirement to share one vehicle architecture.
+ * -----------------
+ * Data-driven vehicle description. Matches the shape used in data/VehicleData.ts.
  */
-export type VehicleCategory = "car" | "caravan" | "motorcycle" | "truck";
 
 export interface WheelDefinition {
-  /** local-space offset from vehicle center */
   position: { x: number; y: number; z: number };
   radius: number;
   isSteering: boolean;
@@ -20,48 +14,41 @@ export interface WheelDefinition {
 export interface VehicleDefinition {
   id: string;
   displayName: string;
-  category: VehicleCategory;
-
+  category: "car" | "motorcycle" | "truck" | "caravan" | string;
   mass: number;
   centerOfMassOffset: { x: number; y: number; z: number };
-
   wheels: WheelDefinition[];
-
   engine: {
     maxForwardForce: number;
     maxReverseForce: number;
     brakeForce: number;
   };
-
   steering: {
     maxSteerAngleRadians: number;
-    steerSpeed: number; // how fast steering angle interpolates toward target
+    steerSpeed: number;
   };
-
   suspension: {
     restLength: number;
     stiffness: number;
     damping: number;
     maxCompression: number;
   };
-
   traction: {
-    tireGrip: number; // 0..1, higher = less sliding
-    driftGrip: number; // grip while handbrake engaged
+    tireGrip: number;
+    driftGrip: number;
   };
-
   fuel: {
     capacityLiters: number;
     consumptionPerSecondAtFullThrottle: number;
   };
-
   health: {
     maxHealth: number;
   };
-
-  boundingBox: { width: number; height: number; length: number };
-
-  upgradeSlots: string[]; // e.g. ["engine", "suspension", "tires", "fuelTank"]
-
-  modelUrl: string | null; // null => use placeholder box geometry
+  boundingBox: {
+    width: number;
+    height: number;
+    length: number;
+  };
+  upgradeSlots: string[];
+  modelUrl: string | null;
 }

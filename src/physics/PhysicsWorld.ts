@@ -3,34 +3,26 @@ import type { GameConfig } from "@core/GameConfig";
 
 /**
  * PhysicsWorld
- * -------------
- * Owns the Rapier physics world. Rapier's WASM module needs an async init
- * step, so this class exposes a static `create()` factory rather than a
- * constructor. Every other physics-related class (VehiclePhysics,
- * PhysicsBody, RaycastSystem) receives the already-initialized `world`
- * instance rather than importing RAPIER directly.
+ * ------------
+ * Thin wrapper around Rapier World. Owns the single physics simulation
+ * instance, exposes helpers for creating bodies/colliders, and runs the
+ * fixed-step simulation. Game.ts calls step() from the fixed-step callback.
  */
 export class PhysicsWorld {
-  /** Shared event queue, drained by TriggerSystem after each step. */
-  readonly eventQueue: RAPIER.EventQueue;
+  readonly RAPIER = RAPIER;
+  readonly world: RAPIER.World;
+  private eventQueue: RAPIER.EventQueue;
 
-  private constructor(
-    readonly RAPIER: typeof RAPIER,
-    readonly world: RAPIER.World
-  ) {
+  private constructor(gravity: { x: number; y: number; z: number }) {
+    this.world = new RAPIER.World(gravity);
     this.eventQueue = new RAPIER.EventQueue(true);
   }
 
-  static async create(config: GameConfig["physics"]): Promise<PhysicsWorld> {
+  static async create(physicsConfig: GameConfig["physics"]): Promise<PhysicsWorld> {
     await RAPIER.init();
-    const world = new RAPIER.World(config.gravity);
-    world.timestep = config.fixedTimeStepSeconds;
-    return new PhysicsWorld(RAPIER, world);
-  }
-
-  /** Steps the simulation once, populating `eventQueue` for TriggerSystem to drain. */
-  step(): void {
-    this.world.step(this.eventQueue);
+    const instance = new PhysicsWorld(physicsConfig.gravity);
+    instance.world.timestep = physicsConfig.fixedTimeStepSeconds;
+    return instance;
   }
 
   createRigidBody(desc: RAPIER.RigidBodyDesc): RAPIER.RigidBody {
@@ -45,7 +37,24 @@ export class PhysicsWorld {
     this.world.removeRigidBody(body);
   }
 
+  removeCollider(collider: RAPIER.Collider): void {
+    this.world.removeCollider(collider, true);
+  }
+
+  /** Advance the simulation by one fixed timestep. */
+  step(): void {
+    this.world.step(this.eventQueue);
+  }
+
+  /** Drain collision / trigger events for systems that need them. */
+  drainEvents(onCollision?: (handle1: number, handle2: number, started: boolean) => void): void {
+    this.eventQueue.drainCollisionEvents((h1, h2, started) => {
+      onCollision?.(h1, h2, started);
+    });
+  }
+
   dispose(): void {
+    this.eventQueue.free();
     this.world.free();
   }
 }

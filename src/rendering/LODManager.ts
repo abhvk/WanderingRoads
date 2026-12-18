@@ -2,30 +2,39 @@ import * as THREE from "three";
 
 /**
  * LODManager
- * -----------
- * Tracks THREE.LOD instances (used by BuildingGenerator/PropGenerator for
- * distant low-poly swaps) and updates them once per frame based on camera
- * position, rather than relying on each individual LOD object doing its own
- * distance check redundantly.
+ * ----------
+ * Simple distance-based LOD helper. Systems can register objects with
+ * multiple levels; this updates visibility based on camera distance.
  */
 export class LODManager {
-  private lods = new Set<THREE.LOD>();
+  private entries: { object: THREE.Object3D; levels: { distance: number; object: THREE.Object3D }[] }[] = [];
 
-  register(lod: THREE.LOD): void {
-    this.lods.add(lod);
-  }
-
-  unregister(lod: THREE.LOD): void {
-    this.lods.delete(lod);
+  register(object: THREE.Object3D, levels: { distance: number; object: THREE.Object3D }[]): void {
+    this.entries.push({ object, levels: levels.sort((a, b) => a.distance - b.distance) });
   }
 
   update(camera: THREE.Camera): void {
-    for (const lod of this.lods) {
-      lod.update(camera);
+    const camPos = camera.position;
+    for (const entry of this.entries) {
+      const dist = camPos.distanceTo(entry.object.position);
+      let active: THREE.Object3D | null = null;
+      for (const level of entry.levels) {
+        if (dist <= level.distance) {
+          active = level.object;
+          break;
+        }
+      }
+      // Fallback to last (lowest detail)
+      if (!active && entry.levels.length) {
+        active = entry.levels[entry.levels.length - 1].object;
+      }
+      for (const level of entry.levels) {
+        level.object.visible = level.object === active;
+      }
     }
   }
 
   clear(): void {
-    this.lods.clear();
+    this.entries.length = 0;
   }
 }
